@@ -1,5 +1,6 @@
 package com.restaurante.pedidos_api.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.math.BigDecimal;
@@ -9,12 +10,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 @Data
 @Entity
 @Table(name = "detalle_pedidos")
+@JsonIgnoreProperties({"pedido"})
 public class DetallePedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     
-    @JsonIgnore
     @ManyToOne
     @JoinColumn(name = "pedido_id", nullable = false)
     private Pedido pedido;
@@ -37,9 +38,9 @@ public class DetallePedido {
     
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private EstadoDetalle estado = EstadoDetalle.PENDIENTE;
+    private EstadoDetalle estado = EstadoDetalle.pendiente;
     
     public enum EstadoDetalle {
-        PENDIENTE, EN_PREPARACION, LISTO
+        pendiente, en_preparacion, listo
     }
 }

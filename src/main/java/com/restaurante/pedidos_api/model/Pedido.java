@@ -25,7 +25,7 @@ public class Pedido {
     
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private EstadoPedido estado = EstadoPedido.PENDIENTE;
+    private EstadoPedido estado = EstadoPedido.pendiente;
     
     @Column(precision = 10, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
@@ -43,6 +43,6 @@ public class Pedido {
     private List<DetallePedido> detalles = new ArrayList<>();
     
     public enum EstadoPedido {
-        PENDIENTE, EN_PREPARACION, LISTO, ENTREGADO, CANCELADO
+        pendiente, en_preparacion, listo, entregado, cancelado
     }
 }

@@ -40,24 +40,45 @@ public class PedidoController {
     }
     
     @PostMapping
-    public ResponseEntity<Pedido> crear(@RequestBody Pedido pedido) {
+    public ResponseEntity<?> crear(@RequestBody Pedido pedido) {
         try {
             Pedido nuevoPedido = pedidoService.crearPedido(pedido);
             return ResponseEntity.ok(nuevoPedido);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
+            // Esto mostrará el error real en la respuesta
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", e.getMessage(),
+                    "detalles", e.getClass().getSimpleName()
+            ));
         }
     }
-    
+
     @PatchMapping("/{id}/estado")
-    public ResponseEntity<Pedido> cambiarEstado(
-            @PathVariable Long id, 
+    public ResponseEntity<?> cambiarEstado(
+            @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         try {
-            Pedido.EstadoPedido nuevoEstado = Pedido.EstadoPedido.valueOf(body.get("estado"));
-            return ResponseEntity.ok(pedidoService.cambiarEstado(id, nuevoEstado));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            String estadoStr = body.get("estado");
+
+            if (estadoStr == null || estadoStr.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "El campo 'estado' es requerido"
+                ));
+            }
+
+            Pedido.EstadoPedido nuevoEstado = Pedido.EstadoPedido.valueOf(estadoStr);
+            Pedido pedidoActualizado = pedidoService.cambiarEstado(id, nuevoEstado);
+
+            return ResponseEntity.ok(pedidoActualizado);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Estado inválido: " + body.get("estado"),
+                    "estadosValidos", "PENDIENTE, EN_PREPARACION, LISTO, ENTREGADO, CANCELADO"
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", e.getMessage()
+            ));
         }
     }
     

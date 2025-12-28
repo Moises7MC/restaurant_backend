@@ -1,9 +1,6 @@
 package com.restaurante.pedidos_api.service;
 
-import com.restaurante.pedidos_api.model.DetallePedido;
-import com.restaurante.pedidos_api.model.Mesa;
-import com.restaurante.pedidos_api.model.Pedido;
-import com.restaurante.pedidos_api.model.Plato;
+import com.restaurante.pedidos_api.model.*;
 import com.restaurante.pedidos_api.repository.DetallePedidoRepository;
 import com.restaurante.pedidos_api.repository.MesaRepository;
 import com.restaurante.pedidos_api.repository.MeseroRepository;
@@ -32,11 +29,11 @@ public class PedidoService {
     }
     
     public List<Pedido> obtenerPendientes() {
-        return pedidoRepository.findByEstadoOrderByFechaPedidoAsc(Pedido.EstadoPedido.PENDIENTE);
+        return pedidoRepository.findByEstadoOrderByFechaPedidoAsc(Pedido.EstadoPedido.pendiente);
     }
     
     public List<Pedido> obtenerEnPreparacion() {
-        return pedidoRepository.findByEstado(Pedido.EstadoPedido.EN_PREPARACION);
+        return pedidoRepository.findByEstado(Pedido.EstadoPedido.en_preparacion);
     }
     
     public Optional<Pedido> obtenerPorId(Long id) {
@@ -45,56 +42,64 @@ public class PedidoService {
     
     @Transactional
     public Pedido crearPedido(Pedido pedido) {
-        // Validar que la mesa exista
-        mesaRepository.findById(pedido.getMesa().getId())
-            .orElseThrow(() -> new RuntimeException("Mesa no encontrada"));
-        
-        // Validar que el mesero exista
-        meseroRepository.findById(pedido.getMesero().getId())
-            .orElseThrow(() -> new RuntimeException("Mesero no encontrado"));
-        
-        // Calcular el total
-        BigDecimal total = BigDecimal.ZERO;
-        for (DetallePedido detalle : pedido.getDetalles()) {
-            // Obtener el plato
-            Plato plato = platoRepository.findById(detalle.getPlato().getId())
-                .orElseThrow(() -> new RuntimeException("Plato no encontrado"));
-            
-            // Configurar precios
-            detalle.setPrecioUnitario(plato.getPrecio());
-            detalle.setSubtotal(plato.getPrecio().multiply(BigDecimal.valueOf(detalle.getCantidad())));
-            detalle.setPedido(pedido);
-            
-            total = total.add(detalle.getSubtotal());
+        try {
+            // Validar que la mesa exista
+            Mesa mesa = mesaRepository.findById(pedido.getMesa().getId())
+                    .orElseThrow(() -> new RuntimeException("Mesa no encontrada con ID: " + pedido.getMesa().getId()));
+
+            // Validar que el mesero exista
+            Mesero mesero = meseroRepository.findById(pedido.getMesero().getId())
+                    .orElseThrow(() -> new RuntimeException("Mesero no encontrado con ID: " + pedido.getMesero().getId()));
+
+            pedido.setMesa(mesa);
+            pedido.setMesero(mesero);
+
+            // Calcular el total
+            BigDecimal total = BigDecimal.ZERO;
+            for (DetallePedido detalle : pedido.getDetalles()) {
+                // Obtener el plato
+                Plato plato = platoRepository.findById(detalle.getPlato().getId())
+                        .orElseThrow(() -> new RuntimeException("Plato no encontrado con ID: " + detalle.getPlato().getId()));
+
+                // Configurar precios
+                detalle.setPlato(plato);
+                detalle.setPrecioUnitario(plato.getPrecio());
+                detalle.setSubtotal(plato.getPrecio().multiply(BigDecimal.valueOf(detalle.getCantidad())));
+                detalle.setPedido(pedido);
+
+                total = total.add(detalle.getSubtotal());
+            }
+
+            pedido.setTotal(total);
+            pedido.setFechaPedido(LocalDateTime.now());
+            pedido.setEstado(Pedido.EstadoPedido.pendiente);
+
+            // Cambiar estado de la mesa a ocupada
+            mesa.setEstado(Mesa.EstadoMesa.ocupada);
+            mesaRepository.save(mesa);
+
+            return pedidoRepository.save(pedido);
+        } catch (Exception e) {
+            throw new RuntimeException("Error al crear pedido: " + e.getMessage(), e);
         }
-        
-        pedido.setTotal(total);
-        pedido.setFechaPedido(LocalDateTime.now());
-        
-        // Cambiar estado de la mesa a ocupada
-        Mesa mesa = pedido.getMesa();
-        mesa.setEstado(Mesa.EstadoMesa.ocupada);
-        mesaRepository.save(mesa);
-        
-        return pedidoRepository.save(pedido);
     }
-    
+
     @Transactional
     public Pedido cambiarEstado(Long id, Pedido.EstadoPedido nuevoEstado) {
         Pedido pedido = pedidoRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
-        
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado con ID: " + id));
+
         pedido.setEstado(nuevoEstado);
-        
-        if (nuevoEstado == Pedido.EstadoPedido.ENTREGADO) {
+
+        // Liberar la mesa cuando se entrega el pedido
+        if (nuevoEstado == Pedido.EstadoPedido.entregado) {
             pedido.setFechaCompletado(LocalDateTime.now());
-            
-            // Liberar la mesa
+
             Mesa mesa = pedido.getMesa();
             mesa.setEstado(Mesa.EstadoMesa.libre);
             mesaRepository.save(mesa);
         }
-        
+
         return pedidoRepository.save(pedido);
     }
     
@@ -103,7 +108,7 @@ public class PedidoService {
         Pedido pedido = pedidoRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
         
-        pedido.setEstado(Pedido.EstadoPedido.CANCELADO);
+        pedido.setEstado(Pedido.EstadoPedido.cancelado);
         
         // Liberar la mesa
         Mesa mesa = pedido.getMesa();
